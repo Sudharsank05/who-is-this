@@ -1,0 +1,18 @@
+# Python environments
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Keep personal photos and generated datasets/weights out of version control
+my_faces/*
+!my_faces/README.md
+other_faces/*
+!other_faces/README.md
+
+dataset/
+models/
+runs/
+*.pt
+*.onnx
+!assets/face_detection_yunet_2023mar.onnx
