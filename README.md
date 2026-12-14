@@ -1,56 +1,133 @@
-# My Face Recognition Project (`Sudharsan`)
+# Who Is This?
 
-Basic single-person face recognition built with **custom fine-tuned Ultralytics YOLO (`yolo26n.pt`)** and **OpenCV YuNet** auto-labeling. When your face is detected on the webcam, it draws a **green bounding box** labeled **`Sudharsan`**.
+A small computer vision project that learns to detect one target face and label it in a webcam feed, image, or video. When the model detects the trained face, it draws a green box and name label around it.
 
-## Project Structure
+This project grew out of my computer vision learning journey. After studying the fundamentals, I built the project through hands-on **vibe coding**: using AI tools to help explore, implement, and refine the code while learning by running and inspecting the pipeline. It is a practical step from guided AI-assisted learning work in my [AIML-progress repository](https://github.com/Sudharsank05/AIML-progress) toward building and understanding a complete CV application.
 
-- `config.py` — Central settings (`PERSON_NAME`, confidence threshold, model paths)
-- `assets/face_detection_yunet_2023mar.onnx` — Pretrained YuNet detector used to auto-label your photos (auto-downloads if missing)
-- `my_faces/` — Drop 8–20 solo photos of your face here
-- `other_faces/` — *(Optional)* Drop photos of other people or empty backgrounds as negative samples to reduce false positives
-- `prepare_dataset.py` — Auto-labels faces in `my_faces/` via YuNet, augments images safely, splits `train`/`val`, and writes `dataset/data.yaml`
-- `train.py` — Fine-tunes `yolo26n.pt` and saves `models/best.pt`
-- `recognize.py` — Runs live webcam (or static image/video) detection and draws the green box with `Sudharsan`
-- `requirements.txt` — Python dependencies for standalone setup
+## What it does
+
+- Uses OpenCV YuNet to find face boxes in your training photos.
+- Prepares and augments a YOLO dataset from your photos, with optional negative examples.
+- Fine-tunes a pretrained Ultralytics YOLO model to detect the target face.
+- Runs detection on a webcam, image, or video and draws a labeled box.
+- Lets you adjust the displayed name and confidence threshold from the command line.
+
+> This is a learning project and a single-target face detector, not a general face recognition system or an identity verification/security tool. Its accuracy depends on your training examples and conditions; test it carefully before relying on its output.
+
+## How the pipeline works
+
+```text
+Your face photos ──> YuNet labels ──> Dataset and augmentations ──> Fine-tuned YOLO ──> Webcam / image / video detections
+Optional non-target photos ─────────> Negative examples ──────────┘
+```
+
+The default label is `Sudharsan`. Add 8–20 clear photos of the target person, ideally with varied lighting and slight changes in angle. The preparation script uses the highest-confidence detected face in each image, so solo photos are recommended. Optionally add photos of other people or empty scenes to `other_faces/` as negative examples.
+
+## Tech stack
+
+- Python
+- Ultralytics YOLO (`yolo26n.pt` base model)
+- OpenCV and YuNet
+- NumPy and PyYAML
+
+## Project structure
+
+```text
+.
+├── assets/                  # YuNet ONNX face detector
+├── my_faces/                # Add your own target face photos here
+├── other_faces/             # Optional negative examples
+├── config.py                # Labels, paths, model and training settings
+├── prepare_dataset.py       # Face labeling, augmentation and dataset creation
+├── train.py                 # YOLO fine-tuning
+├── recognize.py             # Webcam, image and video inference
+└── requirements.txt         # Python dependencies
+```
+
+Generated datasets, model weights, and training runs are created locally and should not be committed. Check `.gitignore` before adding personal photos or generated files.
 
 ## Setup
 
+Python 3.10+ is recommended. Create an environment and install the dependencies:
+
 ```bash
+git clone https://github.com/Sudharsank05/who-is-this.git
+cd who-is-this
+
 python3 -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
+source .venv/bin/activate       # Windows: .venv\Scripts\activate
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-## Quickstart
+The YuNet model is included under `assets/`. If it is missing, the dataset preparation script attempts to download it.
 
-### 1. Add your photos
-Drop **8–20 clear photos of your face** (different lighting, slight angles, solo shots) into `my_faces/`.
+## Train your target-face model
 
-*(Optional)* Drop photos of other people or empty scenes into `other_faces/` so the model learns not to trigger on anyone else.
+1. Add 8–20 target-face photos to `my_faces/`.
+2. Optionally add non-target people or background photos to `other_faces/`.
+3. Prepare the dataset and train:
 
-### 2. Prepare the dataset & train YOLO
 ```bash
 python prepare_dataset.py
 python train.py
 ```
 
-*(Tip: `train.py` automatically runs `prepare_dataset.py` if `dataset/data.yaml` doesn't exist yet, or if you pass `--prepare`.)*
+Training defaults to 50 epochs. The prepared dataset is written to `dataset/`, the training run to `runs/`, and the selected weights to `models/best.pt`.
 
-### 3. Run webcam recognition
+To set a different label or adjust training:
+
+```bash
+python train.py --name "Alex" --epochs 50 --imgsz 416
+```
+
+## Run detection
+
+Start the default webcam (press `q` to close the window):
+
 ```bash
 python recognize.py
 ```
-Press **`q`** to close the webcam window.
 
-To test on a static image instead of the webcam:
+Use an image or video file instead:
+
 ```bash
 python recognize.py --source path/to/photo.jpg
+python recognize.py --source path/to/video.mp4
 ```
 
-### Testing Before Adding Your Photos (Placeholder Mode)
-If you want to verify the pipeline before adding real photos:
+Save an annotated image, show the model confidence, or change the label:
+
+```bash
+python recognize.py --source path/to/photo.jpg --save output/annotated.jpg --show-conf
+python recognize.py --name "Alex" --conf 0.7
+```
+
+The first run may download the pretrained YOLO weights. A webcam requires a working camera and a display window; image and video paths can be passed to `--source`.
+
+## Try the pipeline without personal photos
+
+Synthetic placeholder images can check that dataset preparation and training start correctly:
+
 ```bash
 python prepare_dataset.py --placeholder
-python train.py --epochs 2 --imgsz 320 --skip-prepare
+python train.py --placeholder --epochs 2 --imgsz 320
 ```
-> **Note:** Placeholder mode trains on synthetic images and will **not** recognize your real face until you add your photos to `my_faces/` and re-run `prepare_dataset.py` + `train.py`.
+
+Placeholder training does not teach the model to detect a real person's face. Add real photos and retrain before using recognition mode.
+
+## Tests
+
+Run the project's test suite with:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Privacy
+
+Training photos and generated model files stay on your machine when you run this project locally. Keep personal images and trained weights out of public commits unless you deliberately intend to share them. The initial setup may download model weights from their upstream sources.
+
+## Learning and project context
+
+This project follows my computer vision studies and complements my broader AI/ML notebooks in [AIML-progress](https://github.com/Sudharsank05/AIML-progress). The repository records an applied learning project: using AI-assisted, conversational coding as part of the build process, then running and reviewing the code to understand how the pieces fit together.
